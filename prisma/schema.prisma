@@ -1,0 +1,420 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum VenueType {
+  INDOOR
+  OUTDOOR
+}
+
+enum BodyState {
+  TIRED
+  NORMAL
+  EXCITED
+  COLD_HAND
+}
+
+enum TrainingType {
+  SHOOTING
+  ONE_ON_ONE
+  HALF_COURT
+  FULL_COURT
+  DRIBBLING
+  MIXED
+}
+
+enum ShotType {
+  SPOT_UP
+  OFF_DRIBBLE
+  CATCH_AND_SHOOT
+  LAYUP
+  HOOK
+  FREE_THROW
+}
+
+enum ShotZone {
+  LEFT_CORNER_THREE
+  RIGHT_CORNER_THREE
+  TOP_THREE
+  LEFT_WING_THREE
+  RIGHT_WING_THREE
+  LEFT_MID_RANGE
+  RIGHT_MID_RANGE
+  FREE_THROW_AREA
+  AT_RIM
+}
+
+enum NbaGameStatus {
+  SCHEDULED
+  LIVE
+  FINAL
+}
+
+enum RecommendationSeverity {
+  INFO
+  FOCUS
+  WARNING
+}
+
+model User {
+  id                  Int                      @id @default(autoincrement())
+  name                String
+  email               String?                  @unique
+  trainingSessions    TrainingSession[]
+  shotAttempts        ShotAttempt[]
+  videos              VideoUpload[]
+  shootingAnalyses    ShootingAnalysis[]
+  favoritePlayers     FavoritePlayer[]
+  favoriteTeams       FavoriteTeam[]
+  recommendations     TrainingRecommendation[]
+  learningNotes       LearningNote[]
+  createdAt           DateTime                 @default(now())
+  updatedAt           DateTime                 @updatedAt
+}
+
+model TrainingSession {
+  id               Int                      @id @default(autoincrement())
+  userId           Int
+  date             DateTime
+  courtName        String
+  venueType        VenueType
+  durationMinutes  Int
+  bodyState        BodyState
+  trainingType     TrainingType
+  summary          String
+  nextFocus        String
+  user             User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shots            ShotAttempt[]
+  videos           VideoUpload[]
+  recommendations  TrainingRecommendation[]
+  createdAt        DateTime                 @default(now())
+  updatedAt        DateTime                 @updatedAt
+
+  @@index([userId, date])
+  @@index([trainingType])
+  @@index([bodyState])
+}
+
+model ShotAttempt {
+  id                Int             @id @default(autoincrement())
+  userId            Int
+  trainingSessionId Int
+  made              Boolean
+  points            Int
+  shotType          ShotType
+  x                 Float
+  y                 Float
+  zone              ShotZone
+  note              String?
+  user              User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trainingSession   TrainingSession @relation(fields: [trainingSessionId], references: [id], onDelete: Cascade)
+  createdAt         DateTime        @default(now())
+
+  @@index([userId, zone])
+  @@index([trainingSessionId])
+  @@index([made])
+}
+
+model VideoUpload {
+  id                Int             @id @default(autoincrement())
+  userId            Int
+  trainingSessionId Int
+  filePath          String
+  keyFramePath      String?
+  note              String?
+  releasePoint      String?
+  elbowOut          String?
+  bodyBalance       String?
+  kneePower         String?
+  wristFollow       String?
+  rhythm            String?
+  analysisStatus    String          @default("MANUAL")
+  analysisProvider  String          @default("manual")
+  externalJobId     String?
+  mediapipePayload  String?
+  user              User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trainingSession   TrainingSession @relation(fields: [trainingSessionId], references: [id], onDelete: Cascade)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@index([trainingSessionId])
+}
+
+model ShootingAnalysis {
+  id                Int       @id @default(autoincrement())
+  userId            Int
+  periodStart       DateTime
+  periodEnd         DateTime
+  totalAttempts     Int
+  totalMade         Int
+  fgPercent         Float
+  threePercent      Float
+  midRangePercent   Float
+  rimPercent        Float
+  strongestZone     ShotZone?
+  weakestZone       ShotZone?
+  generatedAdvice   String
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt         DateTime  @default(now())
+
+  @@index([userId, periodStart, periodEnd])
+}
+
+model NbaTeam {
+  id                 Int               @id @default(autoincrement())
+  name               String
+  city               String
+  abbreviation       String            @unique
+  conference         String
+  division           String
+  primaryColor       String?
+  secondaryColor     String?
+  logoUrl            String?
+  isActive           Boolean           @default(true)
+  players            NbaPlayer[]
+  homeGames          NbaGame[]         @relation("HomeTeam")
+  awayGames          NbaGame[]         @relation("AwayTeam")
+  favoriteTeams      FavoriteTeam[]
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+}
+
+model NbaPlayer {
+  id                 Int               @id @default(autoincrement())
+  teamId             Int?
+  name               String
+  englishName        String
+  position           String
+  jerseyNumber       String?
+  height             String?
+  weight             String?
+  status             String            @default("ACTIVE")
+  strengths          String?
+  team               NbaTeam?          @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  stats              NbaPlayerStat[]
+  favoritePlayers    FavoritePlayer[]
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@index([teamId])
+  @@index([position])
+}
+
+model NbaGame {
+  id                 Int               @id @default(autoincrement())
+  gameDate           DateTime
+  homeTeamId         Int
+  awayTeamId         Int
+  homeScore          Int?
+  awayScore          Int?
+  status             NbaGameStatus     @default(SCHEDULED)
+  arena              String?
+  notes              String?
+  homeTeam           NbaTeam           @relation("HomeTeam", fields: [homeTeamId], references: [id], onDelete: Cascade)
+  awayTeam           NbaTeam           @relation("AwayTeam", fields: [awayTeamId], references: [id], onDelete: Cascade)
+  playerStats        NbaPlayerStat[]
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@index([gameDate])
+  @@index([status])
+}
+
+model NbaPlayerStat {
+  id                 Int               @id @default(autoincrement())
+  gameId             Int
+  playerId           Int
+  minutes            Float             @default(0)
+  points             Int               @default(0)
+  rebounds           Int               @default(0)
+  assists            Int               @default(0)
+  steals             Int               @default(0)
+  blocks             Int               @default(0)
+  turnovers          Int               @default(0)
+  fieldGoalsMade     Int               @default(0)
+  fieldGoalsAttempt  Int               @default(0)
+  threeMade          Int               @default(0)
+  threeAttempt       Int               @default(0)
+  game               NbaGame           @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  player             NbaPlayer         @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, playerId])
+  @@index([playerId])
+}
+
+model FavoritePlayer {
+  id                 Int       @id @default(autoincrement())
+  userId             Int
+  playerId           Int
+  reason             String?
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  player             NbaPlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  createdAt          DateTime  @default(now())
+
+  @@unique([userId, playerId])
+}
+
+model FavoriteTeam {
+  id                 Int       @id @default(autoincrement())
+  userId             Int
+  teamId             Int
+  reason             String?
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  team               NbaTeam   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  createdAt          DateTime  @default(now())
+
+  @@unique([userId, teamId])
+}
+
+model TrainingRecommendation {
+  id                 Int                  @id @default(autoincrement())
+  userId             Int
+  trainingSessionId  Int?
+  title              String
+  body               String
+  severity           RecommendationSeverity @default(INFO)
+  ruleKey            String
+  zone               ShotZone?
+  user               User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trainingSession    TrainingSession?     @relation(fields: [trainingSessionId], references: [id], onDelete: Cascade)
+  createdAt          DateTime             @default(now())
+
+  @@index([userId, ruleKey])
+}
+
+model LearningNote {
+  id                 Int       @id @default(autoincrement())
+  userId             Int
+  weakness           String
+  referencePlayer    String
+  focus              String
+  note               String
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([userId, weakness])
+}
+
+model Genre {
+  id    Int    @id @default(autoincrement())
+  name  String @unique
+  games Game[]
+}
+
+model HorrorProfile {
+  id           Int     @id @default(autoincrement())
+  gameId       Int     @unique
+  scareScore   Int     @default(0)
+  goreScore    Int     @default(0)
+  tensionScore Int     @default(0)
+  safeNote     String?
+  game         Game    @relation(fields: [gameId], references: [id], onDelete: Cascade)
+}
+
+model MyGameStatus {
+  id          Int    @id @default(autoincrement())
+  gameId      Int    @unique
+  ownedStatus String @default("NOT_OWNED")
+  playNote    String?
+  game        Game   @relation(fields: [gameId], references: [id], onDelete: Cascade)
+}
+
+model Platform {
+  id        Int                   @id @default(autoincrement())
+  name      String                @unique
+  family    String?
+  sortOrder Int                   @default(0)
+  isActive  Boolean               @default(true)
+  versions  GamePlatformVersion[]
+  createdAt DateTime              @default(now())
+  updatedAt DateTime              @updatedAt
+}
+
+model Game {
+  id               Int                   @id @default(autoincrement())
+  title            String
+  slug             String                @unique
+  cover            String?
+  summary          String
+  releaseYear      Int?
+  genreId          Int?
+  genre            Genre?                @relation(fields: [genreId], references: [id])
+  horrorProfile    HorrorProfile?
+  myStatus         MyGameStatus?
+  platformVersions GamePlatformVersion[]
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+}
+
+model GamePlatformVersion {
+  id                    Int                  @id @default(autoincrement())
+  gameId                Int
+  platformId            Int
+  releaseDate           DateTime?
+  hasChinese            Boolean              @default(false)
+  chineseType           String               @default("NONE")
+  performanceScore      Int                  @default(0)
+  visualQualityScore    Int                  @default(0)
+  loadingScore          Int                  @default(0)
+  controlScore          Int                  @default(0)
+  portabilityScore      Int                  @default(0)
+  recommendedScore      Int                  @default(0)
+  isBestVersion         Boolean              @default(false)
+  isBudgetVersion       Boolean              @default(false)
+  isPortableVersion     Boolean              @default(false)
+  isCloudVersion        Boolean              @default(false)
+  physicalAvailable     Boolean              @default(false)
+  digitalAvailable      Boolean              @default(true)
+  secondHandRecommended Boolean              @default(false)
+  upgradePath           String?
+  versionConclusion     String
+  purchaseAdvice        String
+  idealPrice            Int?
+  maxRecommendedPrice   Int?
+  ownedStatus           String               @default("NOT_OWNED")
+  game                  Game                 @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  platform              Platform             @relation(fields: [platformId], references: [id], onDelete: Cascade)
+  switchDetail          SwitchVersionDetail?
+  ps4Detail             Ps4VersionDetail?
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+
+  @@unique([gameId, platformId])
+  @@index([platformId])
+  @@index([ownedStatus])
+}
+
+model SwitchVersionDetail {
+  id                       Int                 @id @default(autoincrement())
+  versionId                Int                 @unique
+  handheldExperience       String
+  tvExperience             String
+  fontSize                 String
+  frameRateStability       String
+  batteryPressure          String
+  suitableForShortSessions Boolean             @default(false)
+  suitableBeforeSleep      Boolean             @default(false)
+  isCloudVersion           Boolean             @default(false)
+  cartridgeRecommended     Boolean             @default(false)
+  digitalRecommended       Boolean             @default(true)
+  version                  GamePlatformVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+}
+
+model Ps4VersionDetail {
+  id                      Int                 @id @default(autoincrement())
+  versionId               Int                 @unique
+  locked30Fps             Boolean             @default(true)
+  loadingSpeed            String
+  visualOutdated          Boolean             @default(false)
+  hasPs5UpgradePath       Boolean             @default(false)
+  usedPhysicalWorthBuying Boolean             @default(false)
+  worthPlayingNow         Boolean             @default(true)
+  recommendPs5OrPcInstead Boolean             @default(false)
+  version                 GamePlatformVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+}

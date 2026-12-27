@@ -1,0 +1,1 @@
+import { SessionForm } from "@/components/SessionForm";export const dynamic="force-dynamic";export default function Page(){return <div className="mx-auto grid max-w-3xl gap-5"><div className="section-title"><span>新增</span><h1>记录一次训练</h1></div><SessionForm/></div>}

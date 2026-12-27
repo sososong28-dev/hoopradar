@@ -1,0 +1,10 @@
+{
+  "name": "全平台游戏图鉴",
+  "short_name": "游戏图鉴",
+  "description": "覆盖 Steam、PS、Xbox、Switch 与 PC 多商店的平台版本购买雷达",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090b10",
+  "theme_color": "#090b10",
+  "icons": []
+}
